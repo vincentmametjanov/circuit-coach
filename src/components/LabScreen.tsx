@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ComponentId } from '../lab/components';
-import { binRowsForCount, fitCanvas } from '../lab/geometry';
+import { binRowsForCount } from '../lab/geometry';
 import type { LabDef } from '../lab/lab';
 import { loadProgress, saveLab } from '../lab/progress';
 import { binGroups, binRowsFor, type PartSpec } from '../lab/parts';
@@ -26,7 +26,7 @@ import { GuidePanel, NextStepBanner } from './ide/GuidePanel';
 import { OutputPanel } from './ide/OutputPanel';
 import { SerialPanel } from './ide/SerialPanel';
 import { SolutionView } from './ide/SolutionView';
-import { Workbench } from './workbench/Workbench';
+import { BenchView } from './workbench/BenchView';
 
 type TabId = 'bench' | 'code' | 'guide' | 'serial';
 
@@ -193,11 +193,11 @@ export function LabScreen({ lab, autoRun = false }: { lab: LabDef; /** Free play
     ) : null;
 
   const renderBench = (width: number, height: number | null) => {
-    const { layout, scale } = fitCanvas(width, height, binRowsForLab(lab));
     return (
-      <Workbench
-        layout={layout}
-        scale={scale}
+      <BenchView
+        width={width}
+        height={height}
+        binRows={binRowsForLab(lab)}
         lab={lab}
         state={state}
         ledGlow={ledGlow}

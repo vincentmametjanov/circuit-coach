@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, Pattern, RadialGradient, Stop } from 'react-native-svg';
 
@@ -35,7 +35,7 @@ import { type Drag, anchorFor, breadboardWireColor, defOf, displayName, loosePoi
 import { BoardLight, DragTag, DropPreview, PartView, StaticScene } from './overlays';
 import { JumperWire, LOOSE_WIRE, type LedGlow, LooseEnd, wireColor } from './Parts';
 
-type Props = {
+export type WorkbenchProps = {
   layout: CanvasLayout;
   scale: number;
   lab: LabDef;
@@ -46,14 +46,50 @@ type Props = {
   ledLevels?: Record<string, number>;
   dispatch: (action: RuntimeAction) => void;
   onDraggingChange?: (dragging: boolean) => void;
+  /**
+   * Where the drag currently is, in canvas coordinates, or null when nothing
+   * is being dragged. Lets a zoomed-in view pan to follow the part.
+   */
+  onDragPoint?: (at: Point | null) => void;
+  /**
+   * How far the view has auto-panned during this drag, in canvas units. The
+   * dragged part travels with the view, so it stays under the pointer.
+   */
+  panned?: Point;
   /** Called when the student taps a component to learn what it is. */
   onInspect?: (id: ComponentId) => void;
 };
 
 const TAP_SLOP = 4;
+/** Shared zero so an un-panned bench never looks like a change. */
+const NO_PAN: Point = { x: 0, y: 0 };
 
-export function Workbench({ layout, scale, lab, state, ledGlow, ledLevels, dispatch, onDraggingChange, onInspect }: Props) {
+export function Workbench({
+  layout,
+  scale,
+  lab,
+  state,
+  ledGlow,
+  ledLevels,
+  dispatch,
+  onDraggingChange,
+  onDragPoint,
+  panned,
+  onInspect,
+}: WorkbenchProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  useEffect(() => onDragPoint?.(drag ? drag.at : null), [drag, onDragPoint]);
+
+  // Pointer deltas alone would leave the part behind whenever the view pans
+  // under it, so each pan is added to where the part sits.
+  const pan = useRef(NO_PAN);
+  useEffect(() => {
+    const next = panned ?? NO_PAN;
+    const by = { x: next.x - pan.current.x, y: next.y - pan.current.y };
+    pan.current = next;
+    if (!by.x && !by.y) return;
+    setDrag((current) => (current ? { ...current, at: { x: current.at.x + by.x, y: current.at.y + by.y } } : current));
+  }, [panned]);
   // A categorized bin (free play) stocks one category at a time, picked from a dropdown.
   const categories = useMemo(() => {
     const seen: string[] = [];
@@ -94,7 +130,15 @@ export function Workbench({ layout, scale, lab, state, ledGlow, ledLevels, dispa
   };
   const moveDrag = (dx: number, dy: number) =>
     setDrag((current) =>
-      current ? { ...current, at: { x: current.origin.x + dx / scale, y: current.origin.y + dy / scale } } : current,
+      current
+        ? {
+            ...current,
+            at: {
+              x: current.origin.x + dx / scale + pan.current.x,
+              y: current.origin.y + dy / scale + pan.current.y,
+            },
+          }
+        : current,
     );
   const endDrag = () => {
     setDrag(null);
